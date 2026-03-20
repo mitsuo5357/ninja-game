@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>忍者バトルゲーム</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-image: url('C:\\Users\\mitsu\\OneDrive\\家族\\ふうちゃんゲーム作り\\背景.jpg');
+            background-size: cover;
+            background-position: center top;
+            background-repeat: no-repeat;
+            background-color: #f0f8ff;
+            font-family: sans-serif;
+            text-align: center;
+            cursor: default;
+        }
+
+        h3 {
+            position: absolute;
+            width: 100%;
+            top: 10px;
+            z-index: 100;
+            /* ★ 修正済: 文字色を黒、影を濃く */
+            color: #333; 
+            text-shadow: 2px 2px 5px rgba(255,255,255,0.8); 
+        }
+
+        #score {
+            position: absolute;
+            top: 50px;
+            right: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            /* ★ 修正済: 文字色を黒、影を濃く */
+            color: #333; 
+            text-shadow: 2px 2px 5px rgba(255,255,255,0.8); 
+            z-index: 100;
+        }
+
+        /* HP表示用のスタイル */
+        #playerHP, #enemyHP {
+            position: absolute;
+            top: 120px; 
+            font-size: 22px;
+            font-weight: bold;
+            color: #ff0000; 
+            z-index: 20;
+            background-color: rgba(255, 255, 255, 0.5);
+            padding: 2px 8px;
+            border-radius: 5px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3); 
+        }
+        #playerHP { left: 50px; }
+        #enemyHP { right: 50px; }
+
+
+        /* 忍者のスタイル */
+        #ninja {
+            position: absolute;
+            top: 150px;
+            left: 50px;
+            width: 150px;
+            z-index: 10;
+        }
+
+        /* 敵の忍者のスタイル */
+        #enemyNinja {
+            position: absolute;
+            top: 150px;
+            right: 50px;
+            width: 150px;
+            transform: scaleX(-1);
+            opacity: 1;
+            transition: opacity 0.3s ease-out;
+            z-index: 9;
+        }
+        
+        /* 手裏剣のスタイル */
+        #shuriken {
+            position: absolute;
+            top: 200px;
+            left: 170px;
+            width: 80px;
+            opacity: 0;
+            transform: translateX(0) rotate(0deg);
+            transition: none;
+            z-index: 11;
+        }
+
+        /* 敵の剣のスタイル */
+        #enemySword {
+            position: absolute;
+            top: 200px;
+            right: 170px; 
+            /* ★ 修正済: 剣のサイズを調整 */
+            width: 27px; 
+            opacity: 0;
+            transform: scaleX(-1) translateX(0) rotate(0deg); 
+            transition: none;
+            z-index: 11;
+        }
+
+
+        /* --- アニメーションの定義 --- */
+
+        /* 1. 味方の手裏剣 */
+        @keyframes throwShurikenToEnemy {
+            0% {
+                opacity: 1;
+                transform: translateX(0px) rotate(0deg);
+            }
+            100% {
+                opacity: 1; 
+                transform: translateX(calc(100vw - 350px)) rotate(720deg);
+            }
+        }
+        
+        /* 敵が「ひるむ（跳ね返す）」アニメーション */
+        @keyframes enemyDeflect {
+            0% { transform: scaleX(-1) translateX(0); }
+            50% { transform: scaleX(-1) translateX(-20px); } 
+            100% { transform: scaleX(-1) translateX(0); }
+        }
+
+        /* 「跳ね返る手裏剣」のアニメーション */
+        @keyframes deflectShuriken {
+            0% {
+                opacity: 1;
+                transform: translateX(calc(100vw - 350px)) rotate(720deg);
+            }
+            100% {
+                opacity: 0;
+                transform: translateX(0px) rotate(-720deg); 
+            }
+        }
+
+        /* 敵の剣投げアニメーション */
+        @keyframes throwSwordToPlayer {
+            0% {
+                opacity: 1;
+                transform: scaleX(-1) translateX(0px) rotate(0deg);
+            }
+            100% {
+                opacity: 0; 
+                transform: scaleX(-1) translateX(calc(100vw - 350px)) rotate(-360deg); 
+            }
+        }
+
+        /* 味方が「避ける」アニメーション */
+        @keyframes playerDodge {
+            0% { transform: translateX(0); }
+            50% { transform: translateX(-50px) translateY(20px) rotate(-10deg); } 
+            100% { transform: translateX(0); }
+        }
+
+
+        /* 敵が消えるアニメーション */
+        @keyframes enemyFadeOut {
+            0% { opacity: 1; transform: scaleX(-1) scale(1); }
+            100% { opacity: 0; transform: scaleX(-1) scale(0.8); }
+        }
+
+        /* 敵が出現するアニメーション */
+        @keyframes enemyFadeIn {
+            0% { opacity: 0; transform: scaleX(-1) scale(0.8); }
+            100% { opacity: 1; transform: scaleX(-1) scale(1); }
+        }
+
+        /* アニメーション適用時のクラス */
+        .throw-shuriken-active {
+            animation: throwShurikenToEnemy 0.8s forwards ease-out; 
+        }
+        
+        .enemy-deflect-active {
+            animation: enemyDeflect 0.4s forwards ease-out;
+        }
+
+        .deflect-shuriken-active {
+            animation: deflectShuriken 0.8s forwards ease-in; 
+        }
+
+        .throw-sword-active {
+            animation: throwSwordToPlayer 1s forwards ease-out; 
+        }
+
+        .player-dodge-active {
+            animation: playerDodge 0.6s forwards ease-out; 
+        }
+
+        .enemy-fade-out-active {
+            animation: enemyFadeOut 0.5s forwards ease-out;
+        }
+
+        .enemy-fade-in-active {
+            animation: enemyFadeIn 0.5s forwards ease-in;
+        }
+    </style>
+</head>
+<body>
+
+    <h3 id="messageDisplay">画面をクリックして手裏剣を投げろ！</h3>
+    <div id="score">SCORE: 0</div>
+    
+    <div id="playerHP">HP: 100</div>
+    <div id="enemyHP">HP: 100</div>
+
+
+    <img id="ninja" src="C:\Users\mitsu\OneDrive\家族\ふうちゃんゲーム作り\忍者.png" alt="味方忍者">
+    <img id="enemyNinja" src="C:\Users\mitsu\OneDrive\家族\ふうちゃんゲーム作り\敵忍者.png" alt="敵の忍者">
+    <img id="shuriken" src="C:\Users\mitsu\OneDrive\家族\ふうちゃんゲーム作り\手裏剣.jpeg" alt="手裏剣">
+    
+    <img id="enemySword" src="C:\Users\mitsu\OneDrive\家族\ふうちゃんゲーム作り\剣.png" alt="敵の剣">
+
+    
+    <script>
+        // --- HTML要素の取得 ---
+        const messageDisplay = document.getElementById('messageDisplay');
+        const scoreDisplay = document.getElementById('score');
+        const playerHPDisplay = document.getElementById('playerHP');
+        const enemyHPDisplay = document.getElementById('enemyHP');
+        
+        const ninjaImage = document.getElementById('ninja');
+        const enemyNinjaImage = document.getElementById('enemyNinja');
+        const shurikenImage = document.getElementById('shuriken');
+        const enemySwordImage = document.getElementById('enemySword'); 
+
+        // --- ゲーム設定 ---
+        const PLAYER_MAX_HP = 100;
+        const ENEMY_MAX_HP = 100;
+        const ATTACK_POWER = 10;
+        
+        const COUNTER_ATTACK_CHANCE = 0.2; // 20%で反撃
+        const PLAYER_DODGE_CHANCE = 0.25; // 25%で回避
+
+        // ★ 修正: 攻撃頻度アップ
+        const ENEMY_ATTACK_MIN_WAIT = 1500; // 最小1.5秒
+        const ENEMY_ATTACK_MAX_WAIT = 3000; // 最大3秒
+
+        
+        // アニメーションの時間
+        const TIME_SHURIKEN_THROW = 800; // 0.8s (投げる)
+        const TIME_ENEMY_DEFLECT = 400; // 0.4s (敵がひるむ)
+        const TIME_SHURIKEN_DEFLECT = 800; // 0.8s (跳ね返り)
+        const TIME_SWORD_THROW = 1000; // 1.0s (剣投げ)
+        const TIME_PLAYER_DODGE = 600; // 0.6s (味方の回避)
+        const TIME_ENEMY_FADE_OUT = 500; // 0.5s
+        const TIME_ENEMY_FADE_IN = 500; // 0.5s
+
+        // --- ゲームの状態変数 ---
+        let playerHP;
+        let enemyHP;
+        let score;
+        let isAnimating = false; // 味方のクリックによる行動中フラグ
+        let isEnemyAttacking = false; // 敵が通常攻撃中フラグ
+        let isGameOver = false;
+        let enemyAttackTimer = null; // ★ 修正: nullで初期化
+
+        // --- 関数定義 ---
+
+        function updateHPDisplay() {
+            playerHPDisplay.textContent = `HP: ${playerHP}`;
+            enemyHPDisplay.textContent = `HP: ${enemyHP}`;
+        }
+
+        function updateScore(points) {
+            score += points;
+            scoreDisplay.textContent = `SCORE: ${score}`;
+        }
+
+        function resetEnemyAnimation() {
+            enemyNinjaImage.classList.remove(
+                'enemy-fade-out-active', 
+                'enemy-fade-in-active', 
+                'enemy-deflect-active'
+            );
+        }
+
+        function resetPlayerAnimation() {
+            ninjaImage.classList.remove('player-dodge-active');
+        }
+        
+        function resetSword() {
+            enemySwordImage.classList.remove('throw-sword-active');
+            enemySwordImage.style.opacity = '0';
+            enemySwordImage.style.transform = 'scaleX(-1) translateX(0) rotate(0deg)';
+        }
+
+
+        function spawnNewEnemy() {
+            resetEnemyAnimation(); 
+            enemyNinjaImage.style.opacity = '0';
+            enemyNinjaImage.style.transform = 'scaleX(-1) scale(0.8)';
+            void enemyNinjaImage.offsetWidth; 
+
+            enemyHP = ENEMY_MAX_HP;
+            updateHPDisplay();
+
+            enemyNinjaImage.classList.add('enemy-fade-in-active');
+            
+            setTimeout(() => {
+                enemyNinjaImage.style.opacity = '1';
+                enemyNinjaImage.style.transform = 'scaleX(-1) scale(1)';
+                console.log('新しい敵が出現！');
+                scheduleEnemyAttack(); 
+            }, TIME_ENEMY_FADE_IN);
+        }
+
+        function resetShuriken() {
+            shurikenImage.classList.remove(
+                'throw-shuriken-active',
+                'deflect-shuriken-active'
+            );
+            shurikenImage.style.opacity = '0';
+            shurikenImage.style.transform = 'translateX(0) rotate(0deg)';
+        }
+
+        // 敵の通常攻撃をスケジュールする関数
+        function scheduleEnemyAttack() {
+            // ★ 修正: タイマーをクリアしない
+            // clearTimeout(enemyAttackTimer); 
+            
+            // ★ 修正: 敵が行動中かゲームオーバー、またはタイマーが既にセットされている場合は何もしない
+            if (isEnemyAttacking || isGameOver || enemyAttackTimer) return; 
+
+            const waitTime = Math.random() * (ENEMY_ATTACK_MAX_WAIT - ENEMY_ATTACK_MIN_WAIT) + ENEMY_ATTACK_MIN_WAIT;
+            console.log(`次の敵の攻撃まで ${waitTime.toFixed(0)} ms`);
+
+            enemyAttackTimer = setTimeout(() => {
+                enemyAttackTimer = null; // ★ 修正: タイマーが発動したらIDをクリア
+                
+                if (isEnemyAttacking || isGameOver) {
+                    console.log('敵の攻撃がキャンセルされました');
+                    scheduleEnemyAttack(); // 再スケジュール
+                    return;
+                }
+                handleEnemyAttack();
+            }, waitTime);
+        }
+
+        // 敵の通常攻撃処理
+        function handleEnemyAttack() {
+            if (isEnemyAttacking || isGameOver) return; 
+            isEnemyAttacking = true; 
+            
+            console.log('敵の通常攻撃！');
+            messageDisplay.textContent = '敵が剣を投げてきた！';
+
+            resetSword();
+            void enemySwordImage.offsetWidth;
+            enemySwordImage.classList.add('throw-sword-active');
+
+            // 剣が味方に届いたら (1.0s後)
+            setTimeout(() => {
+                resetSword(); 
+
+                if (Math.random() < PLAYER_DODGE_CHANCE) {
+                    // --- 回避成功 ---
+                    console.log('味方が回避した！');
+                    messageDisplay.textContent = '剣を回避した！';
+                    
+                    resetPlayerAnimation();
+                    void ninjaImage.offsetWidth; 
+                    ninjaImage.classList.add('player-dodge-active');
+
+                    // 回避アニメが終わったら (0.6s後) ロック解除
+                    setTimeout(() => {
+                        resetPlayerAnimation(); 
+                        isEnemyAttacking = false; 
+                        if (!isAnimating) {
+                            messageDisplay.textContent = '画面をクリックして手裏剣を投げろ！';
+                        }
+                        scheduleEnemyAttack(); 
+                    }, TIME_PLAYER_DODGE);
+
+                } else {
+                    // --- 回避失敗 (ダメージ処理) ---
+                    console.log('味方が回避失敗');
+                    messageDisplay.textContent = '味方にヒット！';
+                    
+                    playerHP -= ATTACK_POWER;
+                    updateHPDisplay();
+                    console.log(`味方のHP: ${playerHP}`);
+                    
+                    if (playerHP <= 0) {
+                        handleGameOver();
+                    } else {
+                        isEnemyAttacking = false; 
+                        if (!isAnimating) {
+                            messageDisplay.textContent = '画面をクリックして手裏剣を投げろ！';
+                        }
+                        scheduleEnemyAttack(); 
+                    }
+                }
+            }, TIME_SWORD_THROW);
+        }
+
+
+        function handleEnemyCounterAttack() {
+            console.log('敵の反撃！');
+            messageDisplay.textContent = '敵が手裏剣を弾き返した！';
+            resetPlayerAnimation();
+            
+            // ★ 修正: 敵の通常攻撃タイマーを止めない
+            // clearTimeout(enemyAttackTimer); 
+
+            // --- ステップ1: 味方が手裏剣を投げる ---
+            resetShuriken();
+            void shurikenImage.offsetWidth; 
+            shurikenImage.classList.add('throw-shuriken-active');
+            
+            // --- ステップ2: 手裏剣が敵に届いたら (0.8s後) ---
+            setTimeout(() => {
+                
+                // --- ステップ3: 敵がひるみ、手裏剣が跳ね返る (同時) ---
+                resetEnemyAnimation();
+                void enemyNinjaImage.offsetWidth; 
+                enemyNinjaImage.classList.add('enemy-deflect-active');
+                
+                resetShuriken();
+                void shurikenImage.offsetWidth;
+                shurikenImage.classList.add('deflect-shuriken-active');
+
+                // 敵のひるみは0.4秒でリセット
+                setTimeout(() => {
+                    resetEnemyAnimation();
+                }, TIME_ENEMY_DEFLECT);
+
+                const didPlayerDodge = (Math.random() < PLAYER_DODGE_CHANCE);
+
+                // --- ステップ4: 跳ね返った手裏剣が味方に届いたら (0.8s後) ---
+                setTimeout(() => {
+                    resetShuriken(); 
+                    
+                    if (didPlayerDodge) {
+                        // --- 回避成功 ---
+                        console.log('味方が回避した！');
+                        messageDisplay.textContent = '手裏剣を回避した！';
+                        
+                        void ninjaImage.offsetWidth; 
+                        ninjaImage.classList.add('player-dodge-active');
+
+                        // 回避アニメが終わったら (0.6s後) ロック解除
+                        setTimeout(() => {
+                            resetPlayerAnimation(); 
+                            isAnimating = false; 
+                            setTimeout(() => {
+                                if (!isAnimating && !isEnemyAttacking) { 
+                                    messageDisplay.textContent = '画面をクリックして手裏剣を投げろ！';
+                                }
+                            }, 400); 
+                            scheduleEnemyAttack(); 
+                        }, TIME_PLAYER_DODGE);
+
+                    } else {
+                        // --- 回避失敗 (ダメージ処理) ---
+                        console.log('味方が回避失敗');
+                        messageDisplay.textContent = '味方にヒット！';
+                        
+                        playerHP -= ATTACK_POWER;
+                        updateHPDisplay();
+                        console.log(`味方のHP: ${playerHP}`);
+                        
+                        if (playerHP <= 0) {
+                            handleGameOver();
+                        } else {
+                            isAnimating = false; 
+                            setTimeout(() => {
+                                if (!isAnimating && !isEnemyAttacking) { 
+                                    messageDisplay.textContent = '画面をクリックして手裏剣を投げろ！';
+                                }
+                            }, 1000); 
+                            scheduleEnemyAttack(); 
+                        }
+                    }
+
+                }, TIME_SHURIKEN_DEFLECT); 
+
+            }, TIME_SHURIKEN_THROW); 
+        }
+
+        function handleGameOver() {
+            clearTimeout(enemyAttackTimer); 
+            enemyAttackTimer = null; // ★ 修正: タイマーIDをクリア
+            isGameOver = true;
+            isAnimating = true; 
+            isEnemyAttacking = false; 
+            messageDisplay.textContent = 'GAME OVER...';
+            console.log('ゲームオーバー');
+
+            setTimeout(() => {
+                if (confirm("コンティニューしますか？")) {
+                    playerHP = PLAYER_MAX_HP; 
+                    updateHPDisplay();
+                    isGameOver = false;
+                    isAnimating = false; 
+                    isEnemyAttacking = false; 
+                    messageDisplay.textContent = '画面をクリックして手裏剣を投げろ！';
+                    console.log('コンティニュー');
+                    scheduleEnemyAttack(); 
+                } else {
+                    alert("ゲームオーバー。リセットします。");
+                    initializeGame(); 
+                }
+            }, 500); 
+        }
+
+        function initializeGame() {
+            playerHP = PLAYER_MAX_HP;
+            enemyHP = ENEMY_MAX_HP;
+            score = 0;
+            isAnimating = false;
+            isEnemyAttacking = false; 
+            isGameOver = false;
+
+            messageDisplay.textContent = '画面をクリックして手裏剣を投げろ！';
+            updateHPDisplay();
+            scoreDisplay.textContent = `SCORE: ${score}`;
+            
+            clearTimeout(enemyAttackTimer); 
+            enemyAttackTimer = null; // ★ 修正: タイマーIDをクリア
+            resetEnemyAnimation(); 
+            resetPlayerAnimation(); 
+            resetShuriken(); 
+            resetSword(); 
+            
+            spawnNewEnemy(); 
+        }
+
+        // --- メインのクリックイベント ---
+        window.addEventListener('click', () => {
+            if (isAnimating || isGameOver) return;
+            
+            isAnimating = true; // 味方の行動開始
+
+            // ★ 修正: 敵のタイマーをキャンセルしない
+            // clearTimeout(enemyAttackTimer); 
+            
+            resetPlayerAnimation(); 
+
+            // 反撃判定
+            if (Math.random() < COUNTER_ATTACK_CHANCE) {
+                // --- B. 反撃する場合 ---
+                handleEnemyCounterAttack();
+            
+            } else {
+                // --- A. 反撃しない場合 (ヒット) ---
+                messageDisplay.textContent = '手裏剣！';
+
+                resetShuriken();
+                void shurikenImage.offsetWidth; 
+                shurikenImage.classList.add('throw-shuriken-active');
+
+                // 手裏剣がヒットした時の処理 (0.8s後)
+                setTimeout(() => {
+                    
+                    enemyHP -= ATTACK_POWER;
+                    updateHPDisplay();
+                    console.log(`敵のHP: ${enemyHP}`);
+
+                    if (enemyHP <= 0) {
+                        console.log('敵を倒した！');
+                        messageDisplay.textContent = '敵を倒した！';
+                        updateScore(1);
+
+                        resetEnemyAnimation();
+                        enemyNinjaImage.classList.add('enemy-fade-out-active');
+                        
+                        // 敵が消えたら (0.5s後)
+                        setTimeout(() => {
+                            resetShuriken(); 
+                            spawnNewEnemy(); 
+                            isAnimating = false; 
+                        }, TIME_ENEMY_FADE_OUT);
+
+                    } else {
+                        messageDisplay.textContent = '敵にヒット！';
+                        resetShuriken(); 
+
+                        console.log('敵は反撃しなかった');
+                        
+                        setTimeout(() => {
+                            isAnimating = false; // 味方の行動終了
+                            if (!isAnimating && !isEnemyAttacking) {
+                                 messageDisplay.textContent = '画面をクリックして手裏剣を投げろ！';
+                            }
+                            // ★ 修正: 敵のタイマーをキャンセルせず、再スケジュールする
+                            scheduleEnemyAttack(); 
+                        }, 500); // 0.5秒のクールタイム
+                    }
+                }, TIME_SHURIKEN_THROW); 
+            }
+        });
+        
+        // --- ゲーム開始 ---
+        initializeGame();
+
+    </script>
+
+</body>
+</html>
